@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { QueryProvider } from "@/lib/query-provider";
 import { ThemeProvider } from "@/lib/theme-provider";
+import { DashboardLayout } from "@/components/DashboardLayout";
 
 import "@/app/globals.css";
 
@@ -37,7 +38,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-background font-sans antialiased">
         <ThemeProvider>
-          <QueryProvider>{children}</QueryProvider>
+          <QueryProvider>
+            <DashboardLayout>{children}</DashboardLayout>
+          </QueryProvider>
         </ThemeProvider>
       </body>
     </html>

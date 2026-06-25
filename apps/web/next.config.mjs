@@ -1,16 +1,5 @@
-import type { NextConfig } from "next";
-
-/**
- * Next.js 14 configuration.
- *
- * Notes:
- * - `output: "standalone"` produces a self-contained build for Docker prod images.
- * - Image domains include the CDNs we'll be serving thumbnails from.
- *   (YouTube: i.ytimg.com / yt3.ggpht.com; Instagram: scontent-*.cdninstagram.com.)
- * - We turn off the dev `x-powered-by` header for a tiny security win.
- * - Strict mode catches double-render issues early in dev.
- */
-const nextConfig: NextConfig = {
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: "standalone",
