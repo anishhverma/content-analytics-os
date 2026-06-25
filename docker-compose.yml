@@ -1,0 +1,144 @@
+# Local development stack.
+# Usage:
+#   make dev      → start everything (web, api, worker, db, redis)
+#   make down     → stop everything
+#   make logs     → tail all services
+#
+# Production runs each app on Vercel (web) and Railway (api, worker).
+# Postgres comes from Supabase in production, not this file.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cao-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-content_analytics}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: cao-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      target: dev
+    container_name: cao-api
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-content_analytics}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    env_file:
+      - ./apps/api/.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/api:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      target: dev
+    container_name: cao-worker
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-content_analytics}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      # Add the mounted worker source to the import path so `celery_app.*`
+      # resolves cleanly without polluting the api package layout.
+      PYTHONPATH: /app:/worker_src
+    env_file:
+      - ./apps/api/.env
+    volumes:
+      - ./apps/api:/app
+      - ./apps/worker:/worker_src
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Run beat and worker as separate processes inside one container for dev.
+    # Production splits them into separate Railway services.
+    command: >
+      sh -c "celery -A celery_app.worker worker --loglevel=info --concurrency=2 &
+             celery -A celery_app.worker beat --loglevel=info &
+             wait"
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      target: dev
+    container_name: cao-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      # Browser uses this to talk to api via host port mapping.
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      # Server Components (SSR) use the docker network hostname.
+      INTERNAL_API_URL: http://api:8000
+    env_file:
+      - ./apps/web/.env.local
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/app
+      # Named volumes for node_modules + .next so the host doesn't clobber
+      # what was installed inside the container.
+      - web_node_modules:/app/node_modules
+      - web_next_cache:/app/.next
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+    name: cao-postgres-data
+  redis_data:
+    name: cao-redis-data
+  web_node_modules:
+    name: cao-web-node-modules
+  web_next_cache:
+    name: cao-web-next-cache

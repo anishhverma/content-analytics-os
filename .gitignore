@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.uv/
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+*.egg-info/
+.turbo/
+
+# Environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Editor
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Test + coverage
+coverage/
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Misc
+*.pid
+.cache/
+tmp/
+*.tmp
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Generated
+packages/shared-types/openapi.json
+packages/shared-types/src/generated/
+
+# Database
+*.sqlite
+*.sqlite3
+
+# Secrets that should never be committed
+**/secrets/
+**/*.pem
+**/*.key
+!**/public.key

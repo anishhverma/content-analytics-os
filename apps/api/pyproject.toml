@@ -1,0 +1,120 @@
+[project]
+name = "content-analytics-api"
+version = "0.1.0"
+description = "FastAPI backend for Content Analytics OS"
+readme = "README.md"
+requires-python = ">=3.12"
+
+dependencies = [
+    # Web framework
+    "fastapi[standard]>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "python-multipart>=0.0.12",
+
+    # Validation + settings
+    "pydantic[email]>=2.9.0",
+    "pydantic-settings>=2.6.0",
+
+    # Database
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "alembic>=1.13.3",
+    "greenlet>=3.1.1",  # required by sqlalchemy async
+
+    # Cache + queue
+    "redis[hiredis]>=5.2.0",
+    "celery[redis]>=5.4.0",
+
+    # HTTP client (for platform APIs)
+    "httpx>=0.27.2",
+    "tenacity>=9.0.0",  # retries with backoff
+
+    # Auth (JWT verification)
+    "python-jose[cryptography]>=3.3.0",
+    "pyjwt[crypto]>=2.10.0",
+
+    # Platform clients
+    "google-api-python-client>=2.149.0",
+    "google-auth>=2.35.0",
+    "google-auth-oauthlib>=1.2.1",
+
+    # AI
+    "anthropic>=0.39.0",
+
+    # Logging + observability
+    "structlog>=24.4.0",
+    "sentry-sdk[fastapi]>=2.18.0",
+
+    # Misc utilities
+    "python-slugify>=8.0.4",
+    "orjson>=3.10.11",  # fast JSON
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.3",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "pytest-mock>=3.14.0",
+    "httpx>=0.27.2",  # for TestClient
+    "factory-boy>=3.3.1",
+    "faker>=30.8.2",
+    "ruff>=0.7.4",
+    "mypy>=1.13.0",
+    "types-python-jose>=3.3.4",
+    "respx>=0.21.1",  # httpx mocking
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # bugbear
+    "C4",  # comprehensions
+    "UP",  # pyupgrade
+    "N",   # pep8-naming
+    "SIM", # simplify
+    "TCH", # type-checking imports
+    "RUF", # ruff-specific
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+    "B008",  # function call in default arg (FastAPI uses Depends() this way)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]  # asserts allowed in tests
+"alembic/env.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["alembic/versions", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["googleapiclient.*", "google.oauth2.*", "google_auth_oauthlib.*", "celery.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-ra -q --strict-markers --cov=app --cov-report=term-missing --cov-report=html"
+
+[tool.coverage.run]
+omit = [
+    "alembic/*",
+    "tests/*",
+    "app/main.py",
+]
